@@ -1,0 +1,69 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile TVCleaner.exe (.NET Framework csc)
+        shell: cmd
+        working-directory: windows
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /codepage:65001 /win32icon:app.ico /out:TVCleaner.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll TVCleaner.cs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVCleaner-Windows
+          path: windows/TVCleaner.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build TVCleaner.app (universal)
+        working-directory: macos
+        env:
+          CI: '1'
+        run: |
+          ARCH=arm64 bash build.command || { cat build_log.txt; exit 1; }
+          cp TVCleaner.app/Contents/MacOS/TVCleaner /tmp/tv_arm64
+          xcrun swiftc -O -parse-as-library -target x86_64-apple-macos12.0 -o /tmp/tv_x86_64 TVCleaner.swift
+          lipo -create /tmp/tv_arm64 /tmp/tv_x86_64 -output TVCleaner.app/Contents/MacOS/TVCleaner
+          codesign --force --deep -s - TVCleaner.app
+          lipo -info TVCleaner.app/Contents/MacOS/TVCleaner
+          ditto -c -k --keepParent TVCleaner.app ../TVCleaner-macOS.zip
+          cat build_log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVCleaner-macOS
+          path: TVCleaner-macOS.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Package build kits
+        run: |
+          mkdir -p out
+          cp dist/TVCleaner-Windows/TVCleaner.exe out/TVCleaner.exe
+          cp dist/TVCleaner-macOS/TVCleaner-macOS.zip out/TVCleaner-macOS.zip
+          (cd windows && zip -r ../out/TVCleaner-Windows-build-kit.zip TVCleaner.cs app.ico build.bat)
+          (cd macos && zip -r ../out/TVCleaner-macOS-build-kit.zip TVCleaner.swift build.command AppIcon.iconset README.txt)
+          ls -la out
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

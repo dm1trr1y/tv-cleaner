@@ -1,0 +1,4 @@
+*.exe
+build_log.txt
+macos/TVCleaner.app/
+*.zip
