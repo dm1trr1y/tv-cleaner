@@ -60,8 +60,8 @@ jobs:
           mkdir -p out
           cp dist/TVCleaner-Windows/TVCleaner.exe out/TVCleaner.exe
           cp dist/TVCleaner-macOS/TVCleaner-macOS.zip out/TVCleaner-macOS.zip
-          (cd windows && zip -r ../out/TVCleaner-Windows-build-kit.zip TVCleaner.cs app.ico build.bat)
-          (cd macos && zip -r ../out/TVCleaner-macOS-build-kit.zip TVCleaner.swift build.command AppIcon.iconset README.txt)
+          (cd windows && zip -r ../out/TVCleaner-Windows-build-kit.zip TVCleaner.cs app.ico build.bat && cd .. && zip out/TVCleaner-Windows-build-kit.zip LICENSE)
+          (cd macos && zip -r ../out/TVCleaner-macOS-build-kit.zip TVCleaner.swift build.command AppIcon.iconset README.txt && cd .. && zip out/TVCleaner-macOS-build-kit.zip LICENSE)
           ls -la out
       - uses: softprops/action-gh-release@v2
         with:
